@@ -1,0 +1,133 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.details is string && data.details.size() <= 1000 &&
+             data.kind in ['TASK', 'NOTE'] &&
+             data.priority in ['HIGH', 'NORMAL', 'LOW'] &&
+             data.completed is bool &&
+             (!('dueLabel' in data) || (data.dueLabel is string && data.dueLabel.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoutine(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.triggerPhrase is string && data.triggerPhrase.size() >= 1 && data.triggerPhrase.size() <= 120 &&
+             data.summary is string && data.summary.size() <= 300 &&
+             data.stepPrompts is list && data.stepPrompts.size() <= 10 &&
+             (data.stepPrompts.size() == 0 || data.stepPrompts[0] is string) &&
+             data.runCount is int && data.runCount >= 0 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.role in ['USER', 'MAYRA'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+             (!('intentSummary' in data) || (data.intentSummary is string && data.intentSummary.size() <= 200)) &&
+             data.stepSummaries is list && data.stepSummaries.size() <= 10 &&
+             (data.stepSummaries.size() == 0 || data.stepSummaries[0] is string) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/tasks/{taskId} {
+      allow get: if isOwner(userId) && isValidId(taskId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'details', 'kind', 'priority', 'completed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'details', 'kind', 'priority', 'completed', 'dueLabel', 'createdAt', 'updatedAt']) &&
+                       isValidTask(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       isValidTask(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'details', 'kind', 'priority', 'completed', 'dueLabel', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(taskId);
+    }
+
+    match /users/{userId}/routines/{routineId} {
+      allow get: if isOwner(userId) && isValidId(routineId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(routineId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'triggerPhrase', 'summary', 'stepPrompts', 'runCount', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'triggerPhrase', 'summary', 'stepPrompts', 'runCount', 'active', 'createdAt', 'updatedAt']) &&
+                       isValidRoutine(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(routineId) &&
+                       isValidRoutine(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['runCount', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'triggerPhrase', 'summary', 'stepPrompts', 'active', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(routineId);
+    }
+
+    match /users/{userId}/messages/{messageId} {
+      allow get: if isOwner(userId) && isValidId(messageId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(messageId) &&
+                       incoming().keys().hasAll(['userId', 'role', 'text', 'stepSummaries', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'role', 'text', 'intentSummary', 'stepSummaries', 'createdAt', 'updatedAt']) &&
+                       isValidMessage(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(messageId) &&
+                       isValidMessage(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['text', 'intentSummary', 'stepSummaries', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Mayra AI",
+  "description": "Intelligent voice-driven AI assistant like Jarvis and Mayra that understands natural commands and automates complex multi-step tasks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

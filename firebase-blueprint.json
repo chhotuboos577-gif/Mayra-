@@ -1,0 +1,151 @@
+{
+  "entities": {
+    "AssistantTask": {
+      "title": "AssistantTask",
+      "description": "A user task or AI memory note created manually or automated by Mayra AI.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short task or note title (1-140 chars)."
+        },
+        "details": {
+          "type": "string",
+          "description": "Detailed description or note body (0-1000 chars)."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["TASK", "NOTE"],
+          "description": "Whether the record is an actionable TASK or an informational NOTE."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["HIGH", "NORMAL", "LOW"],
+          "description": "Priority level of the task."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion flag."
+        },
+        "dueLabel": {
+          "type": "string",
+          "description": "Optional human-readable due label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "details", "kind", "priority", "completed", "createdAt", "updatedAt"]
+    },
+    "AutomationRoutine": {
+      "title": "AutomationRoutine",
+      "description": "A reusable multi-step voice automation workflow saved by the user or Mayra AI.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Routine display title (1-100 chars)."
+        },
+        "triggerPhrase": {
+          "type": "string",
+          "description": "Voice trigger command phrase (1-120 chars)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Human-readable description of what the routine automates."
+        },
+        "stepPrompts": {
+          "type": "array",
+          "description": "Bounded list (max 10) of sequential command steps."
+        },
+        "runCount": {
+          "type": "integer",
+          "description": "Number of times the routine has been executed."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the routine is active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "triggerPhrase", "summary", "stepPrompts", "runCount", "active", "createdAt", "updatedAt"]
+    },
+    "AssistantMessage": {
+      "title": "AssistantMessage",
+      "description": "A persistent conversation turn between the user and Mayra AI.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["USER", "MAYRA"],
+          "description": "Sender role."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message text content (1-4000 chars)."
+        },
+        "intentSummary": {
+          "type": "string",
+          "description": "Optional parsed intent summary."
+        },
+        "stepSummaries": {
+          "type": "array",
+          "description": "Bounded list (max 10) of automation step summaries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "role", "text", "stepSummaries", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/AssistantTask" },
+      "description": "User-scoped tasks and AI notes."
+    },
+    "/users/{userId}/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/AutomationRoutine" },
+      "description": "User-scoped saved multi-step automation routines."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AssistantMessage" },
+      "description": "User-scoped conversation history with Mayra AI."
+    }
+  }
+}
